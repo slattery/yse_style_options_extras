@@ -132,7 +132,7 @@ class YseDataAttribute extends StyleOptionPluginBase {
         $build['#attributes'][$attribute] = $value ?? 'false';
         break;
       case 'set_textentry':
-        $free_pairs = static::_parse_textentry($value);
+        $free_pairs = $this->parseTextentry($value);
         if (!empty($free_pairs)) {
           foreach ($free_pairs as $k => $v) {
             $build['#attributes'][$k] = $v;
@@ -153,33 +153,27 @@ class YseDataAttribute extends StyleOptionPluginBase {
   /**
    * Parses a string of data attribute pairs.
    *
-   * The string should be in the format:
-   * "data-foo|bar\ndata-baz|qux"
+   * Each line has the name of an attribute that starts with "data-", and
+   * optionally "|" and a value. Without a value, the value is TRUE.
    *
-   * This method will return an associative array where the keys are the data
-   * attribute names and the values are the corresponding attribute values.
-   * If no value is provided, the value will be set to TRUE.
-   *
-   * @param string $textfield_lines
-   *   A string containing one or more data attribute pairs.
+   * @param string $text
+   *   The text, for example "data-foo|bar\ndata-baz".
    *
    * @return array
-   *   An associative array of parsed data attributes.
+   *   The values, keyed by the name of the attribute.
    */
-  function _parse_textentry($textfield_lines) {
-    $attr_pairs = [];
-    $attr_lines = preg_split('/\R/', $textfield_lines);
-    foreach ($attr_lines as $attr_line) {
-      $attr_pair = explode('|', trim($attr_line));
-      if (str_starts_with($attr_line, 'data-')) {
-        // Values are optional for data-* attributes.
-        $attr_pairs[$attr_pair[0]] = $attr_pair[1] ?? TRUE;
+  protected function parseTextentry(string $text): array {
+    $pairs = [];
+    foreach (preg_split('/\R/', $text) as $line) {
+      $pair = explode('|', trim($line));
+      $name = trim($pair[0]);
+      // Drupal does not check names. With a space in it, a name could add an
+      // event handler, and so a script, to the page.
+      if (str_starts_with($line, 'data-') && preg_match('/^data-[^\s"\'<>\/=]+$/', $name)) {
+        $pairs[$name] = $pair[1] ?? TRUE;
       }
     }
-    return $attr_pairs;
+    return $pairs;
   }
 
 }
-
-//Someday maybe we can use optgroups
-

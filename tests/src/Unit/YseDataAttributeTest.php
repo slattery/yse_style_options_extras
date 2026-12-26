@@ -78,6 +78,22 @@ class YseDataAttributeTest extends StyleOptionPluginTestBase {
   }
 
   /**
+   * Tests that the text can't add other attributes, such as event handlers.
+   */
+  public function testSetTextentryNames(): void {
+    $text = implode("\n", [
+      'data-x onmouseover|alert(1)',
+      "data-x\tonclick|alert(1)",
+      'data-x/onclick|alert(1)',
+      'data-x=y',
+      'data-x>',
+      'data-',
+      'data-ok | a b',
+    ]);
+    $this->assertSame(['data-ok' => ' a b'], $this->getAttributes(['method' => 'set_textentry'], $text));
+  }
+
+  /**
    * Tests the form element.
    */
   public function testForm(): void {
