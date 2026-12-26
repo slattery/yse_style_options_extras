@@ -1,0 +1,10 @@
+options:
+  from_file:
+    plugin: yse_data_attribute
+    label: 'From a file'
+    attribute: data-file
+contexts:
+  paragraphs:
+    _defaults:
+      options:
+        from_file: true

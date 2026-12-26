@@ -5,6 +5,5 @@ services:
     decoration_on_invalid: ignore
     public: true
     arguments:
-      - '@yse_style_options_extras.discovery_extras.inner'
       - '@theme_handler'
       - '@module_handler'

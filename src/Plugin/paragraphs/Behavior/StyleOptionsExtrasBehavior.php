@@ -1,95 +1,103 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_style_options_extras\Plugin\paragraphs\Behavior;
 
-use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\paragraphs\ParagraphsBehaviorBase;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\style_options\Plugin\paragraphs\Behavior\StyleOptionBehavior;
-use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Add a YAML text field to store local config with the paragraph type.
- * This class is called from a plugin_info_alter hook, we don't want it
- * discovered on its own so there is no annotation.
+ * Adds a YAML field to store style options with the paragraph type.
+ *
+ * This class replaces the one of the style_options behavior, in
+ * yse_style_options_extras_paragraphs_behavior_info_alter(). It has no plugin
+ * annotation, because it must not be discovered as another behavior.
  */
-
 class StyleOptionsExtrasBehavior extends StyleOptionBehavior {
 
   /**
-   * Constructs a ParagraphsViewmodeBehavior object.
-   *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin_id for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager
-   *   The entity field manager.
-   *
+   * {@inheritdoc}
    */
-
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityFieldManagerInterface $entity_field_manager) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $entity_field_manager);
-  }
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_field.manager')
-    );
-  }
-
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    $yaml_default = '';
-    if (isset($this->configuration['settings'])) {
-      try {
-        // Attempt to parse the YAML
-        $yaml_state = $this->configuration['settings'];
-        $yaml_default = Yaml::dump($yaml_state, 5);
-      }
-      catch (ParseException $e) {
-        $form_state->setErrorByName('yaml_dump', t('Invalid YAML syntax: @error', [
-          '@error' => $e->getMessage(),
-        ]));
-      }
-    }
-
+    $settings = $this->configuration['settings'] ?? NULL;
     $form['settings'] = [
       '#type' => 'textarea',
       '#attributes' => ['data-yaml-editor' => 'true'],
-      '#title' => t('Style Options Local Settings'),
-      '#default_value' => $yaml_default,
-      '#description' => t('Add YAML style_options config or leave blank to use globals'),
+      '#title' => $this->t('Style Options Local Settings'),
+      '#default_value' => $settings ? Yaml::encode($settings) : '',
+      '#description' => $this->t('Add YAML style_options config or leave blank to use globals'),
     ];
     return parent::buildConfigurationForm($form, $form_state);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
     parent::validateConfigurationForm($form, $form_state);
-
-    $style_option_strings = $form_state->getValue('settings');
     try {
-      // Attempt to parse the YAML
-      Yaml::parse($style_option_strings);
+      $settings = Yaml::decode((string) $form_state->getValue('settings'));
     }
-    catch (ParseException $e) {
-      $form_state->setErrorByName('yaml_parse', t('Invalid YAML syntax: @error', [
+    catch (InvalidDataTypeException $e) {
+      $form_state->setErrorByName('settings', $this->t('Invalid YAML syntax: @error', [
         '@error' => $e->getMessage(),
       ]));
+      return;
+    }
+    if ($settings !== NULL && ($error = $this->findError($settings))) {
+      $form_state->setErrorByName('settings', $error);
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    $style_option_strings = $form_state->getValue('settings');
-    $style_option_settings = Yaml::parse($style_option_strings);
-    $this->configuration['settings'] = $style_option_settings;
+    $this->configuration['settings'] = Yaml::decode((string) $form_state->getValue('settings'));
+    parent::submitConfigurationForm($form, $form_state);
+  }
 
-    return parent::submitConfigurationForm($form, $form_state);
+  /**
+   * Checks settings for mistakes that would break pages or can't be saved.
+   *
+   * @param mixed $settings
+   *   The decoded YAML.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|null
+   *   The error message, or NULL if there is no error.
+   */
+  protected function findError(mixed $settings): ?TranslatableMarkup {
+    if (!is_array($settings)) {
+      return $this->t('The style options must have the keys "options" and "contexts".');
+    }
+    foreach (['options', 'contexts'] as $key) {
+      if (isset($settings[$key]) && !is_array($settings[$key])) {
+        return $this->t('"@key" must contain a list of names with their settings.', ['@key' => $key]);
+      }
+    }
+    if ($key = $this->findKeyWithDot($settings)) {
+      return $this->t('The name "@key" contains a dot, which is not supported here.', ['@key' => $key]);
+    }
+    return NULL;
+  }
+
+  /**
+   * Finds a key with a dot, because Drupal can't store it in configuration.
+   */
+  protected function findKeyWithDot(array $settings): ?string {
+    foreach ($settings as $key => $value) {
+      if (str_contains((string) $key, '.')) {
+        return $key;
+      }
+      if (is_array($value) && ($found = $this->findKeyWithDot($value))) {
+        return $found;
+      }
+    }
+    return NULL;
   }
 
 }

@@ -1,0 +1,254 @@
+# Example configuration for the yse_style_options_extras module.
+# See README.md for all settings. A test checks that this file works.
+#
+# Configuration files should be named [theme|module machine name].style_options.yml
+# and placed in the root folder of the applicable theme/module. The exact
+# same "options:" / "contexts:" shape can also be pasted into the
+# "Style Options Local Settings" YAML textarea on an individual paragraph
+# type's behavior form (see StyleOptionsExtrasBehavior), to export it with
+# that type. Options are still shared by the whole site: use each option name
+# only once.
+#
+# The position of a choice in "options" is what is stored, and position 0 is
+# stored as "nothing chosen". So start with an empty choice, or with the
+# default, and add new choices at the end.
+
+options:
+
+  # ---------------------------------------------------------------------
+  # yse_css_class  (src/Plugin/StyleOption/YseCssClass.php)
+  # ---------------------------------------------------------------------
+  # Each option entry needs a "class" key — that's what build() reads
+  # (option_definition[$value]['class']). A blank string or "nullify"
+  # are conventional sentinel classes; "nullify" gets rewritten to
+  # "nullify--<option_id>" so twig macros downstream can detect it.
+  spacing_group:
+    plugin: yse_css_class
+    label: 'Top Spacing'
+    multiple: false
+    options:
+      -
+        label: '- No Value -'
+        class: ''
+      -
+        label: '- Nullify Value -'
+        class: nullify
+      -
+        label: 'Small'
+        class: global-spacing--small
+      -
+        label: 'Medium'
+        class: global-spacing--medium
+      -
+        label: 'Large'
+        class: global-spacing--large
+
+  # ---------------------------------------------------------------------
+  # yse_data_attribute — method: set_attribute (the default)
+  # ---------------------------------------------------------------------
+  # Unlike yse_css_class, option entries here need a "value" key, not
+  # "class" — build() does $options[$idx]['value']. "attribute" is the
+  # HTML attribute name written to #attributes (defaults to the option's
+  # machine name if omitted). "format" is applied via sprintf() to the
+  # resolved value before it's written out.
+  animation_delay:
+    plugin: yse_data_attribute
+    label: 'Animation Delay'
+    method: set_attribute
+    attribute: 'data-animation-delay'
+    format: '%sms'
+    default: '0'
+    options:
+      -
+        label: 'None'
+        value: '0'
+      -
+        label: 'Short'
+        value: '150'
+      -
+        label: 'Medium'
+        value: '300'
+      -
+        label: 'Long'
+        value: '600'
+
+  # ---------------------------------------------------------------------
+  # yse_data_attribute — method: set_attribute, with "params"
+  # ---------------------------------------------------------------------
+  # Omitting "options" (and skipping set_boolean_true/string) leaves the
+  # field as a free-entry textarea, which "params" upgrades to a number
+  # input by merging arbitrary Form API properties onto it (#min, #max,
+  # #step, etc. become keys under "params" here).
+  z_index_override:
+    plugin: yse_data_attribute
+    label: 'Z-Index Override'
+    method: set_attribute
+    attribute: 'data-z-index'
+    params:
+      -
+        param: '#min'
+        value: 0
+      -
+        param: '#max'
+        value: 999
+      -
+        param: '#step'
+        value: 1
+
+  # ---------------------------------------------------------------------
+  # yse_data_attribute — method: set_boolean_true
+  # ---------------------------------------------------------------------
+  # Renders as a checkbox. No "options" list needed: a truthy value adds
+  # the bare attribute with no value (#attributes[$attribute] = TRUE);
+  # false/empty emits nothing at all.
+  lazy_load:
+    plugin: yse_data_attribute
+    label: 'Lazy Load Media'
+    method: set_boolean_true
+    attribute: 'data-lazy'
+
+  # ---------------------------------------------------------------------
+  # yse_data_attribute — method: set_boolean_string
+  # ---------------------------------------------------------------------
+  # Renders as True/False radios. Writes the literal string "true" or
+  # "false" into the attribute. Supplying "options" with value: true /
+  # value: false lets you relabel the radio buttons (their labels are
+  # matched onto the built-in true/false keys).
+  autoplay:
+    plugin: yse_data_attribute
+    label: 'Autoplay Carousel'
+    method: set_boolean_string
+    attribute: 'data-autoplay'
+    default: 'false'
+    options:
+      -
+        label: 'Enabled'
+        value: true
+      -
+        label: 'Disabled'
+        value: false
+
+  # ---------------------------------------------------------------------
+  # yse_data_attribute — method: set_textentry
+  # ---------------------------------------------------------------------
+  # Free-entry textarea. Each line is split on "|" into an attribute
+  # name/value pair, but ONLY lines that literally start with "data-"
+  # are picked up (_parse_textentry() checks str_starts_with). A line
+  # with no "|value" becomes a boolean-true attribute. Example editor
+  # input this expects:
+  #   data-tracking-id|hero-banner
+  #   data-experiment-active
+  custom_data_attributes:
+    plugin: yse_data_attribute
+    label: 'Custom Data Attributes'
+    method: set_textentry
+    placeholder: "data-tracking-id|hero-banner"
+
+  # ---------------------------------------------------------------------
+  # yse_inline_pair — plain CSS property, driven by an options list
+  # ---------------------------------------------------------------------
+  # "property" is a normal CSS property (no leading "--"), so the
+  # resolved option value is written straight into the inline style
+  # attribute, e.g. style="text-align: center;". Option entries need a
+  # "value" key, same as yse_data_attribute.
+  text_alignment:
+    plugin: yse_inline_pair
+    label: 'Text Alignment'
+    property: 'text-align'
+    default: 'left'
+    options:
+      -
+        label: 'Left'
+        value: 'left'
+      -
+        label: 'Center'
+        value: 'center'
+      -
+        label: 'Right'
+        value: 'right'
+
+  # ---------------------------------------------------------------------
+  # yse_inline_pair — aliasing one CSS custom property to another
+  # ---------------------------------------------------------------------
+  # "property" here is the CSS variable being SET ("--accent-color").
+  # "format" runs first via sprintf() on the raw option value ("blue"
+  # becomes "--color-blue"); only THEN does the code check whether the
+  # resolved value starts with "--". Since it does, it's treated as a
+  # reference to another CSS variable and wrapped in var(), using
+  # "fallback" as the fallback argument:
+  #   --accent-color: var(--color-blue, #0098ce);
+  # If "property" is omitted entirely, it's auto-derived from the
+  # option's machine name via Html::cleanCssIdentifier(), e.g. an
+  # option "highlight_color" becomes "--highlight-color".
+  accent_color:
+    plugin: yse_inline_pair
+    label: 'Accent Color'
+    property: '--accent-color'
+    format: '--color-%s'
+    fallback: '#0098ce'
+    default: 'blue'
+    options:
+      -
+        label: 'Yale Blue'
+        value: 'blue'
+      -
+        label: 'TFS Green'
+        value: 'green'
+      -
+        label: 'Cream'
+        value: 'cream'
+
+  # ---------------------------------------------------------------------
+  # yse_css_variable  (src/Plugin/StyleOption/YseCssVariable.php)
+  # ---------------------------------------------------------------------
+  # Legacy: use yse_inline_pair for new options. Distinct from it:
+  # rather than writing into #attributes['style'], it writes into a
+  # separate #attributes['css_vars'][<name>] array as a fully-formed
+  # declaration string ("--<name>: <value>;"), for themes/templates that
+  # render custom properties outside the normal style attribute. "css_var"
+  # here is the variable's bare name (no leading dashes — those are added
+  # automatically). "options" values are looked up the same way as
+  # yse_data_attribute/yse_inline_pair (indexed "value" key); without
+  # "options", "format" is sprintf()'d over whatever the editor typed in.
+  card_radius:
+    plugin: yse_css_variable
+    label: 'Card Corner Radius'
+    css_var: 'card-radius'
+    format: '%spx'
+
+# ---------------------------------------------------------------------
+# The "contexts" section defines which options should be available for
+# specific contexts, i.e. specific Layout Plugins, Paragraph Types, etc.
+# ---------------------------------------------------------------------
+contexts:
+
+  # Configure which options should be available for layout plugins.
+  layout:
+    _defaults:
+      options:
+        spacing_group:
+          layout: true
+          regions: true
+    layout_onecolumn:
+      options:
+        accent_color:
+          layout: true
+
+  # Configure which options should be available for paragraph behaviors.
+  paragraphs:
+    _defaults:
+      options:
+        spacing_group: true
+        text_alignment: true
+    yse_bundle_hero_banner:
+      _disable:
+        - spacing_group
+      options:
+        animation_delay: true
+        z_index_override: true
+        lazy_load: true
+        autoplay: true
+        custom_data_attributes: true
+        accent_color: true
+        card_radius: true
+        text_alignment: true

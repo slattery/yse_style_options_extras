@@ -1,0 +1,37 @@
+---
+label: 'Adding style options to a paragraph type'
+top_level: true
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Let editors choose styles, such as the alignment or the spacing, for paragraphs of a type.{% endtrans %}</p>
+<h2>{% trans %}Steps{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}Go to <em>Structure</em> &gt; <em>Paragraphs types</em> and edit the type.{% endtrans %}</li>
+  <li>{% trans %}Under <em>Behaviors</em>, select <em>Style Options</em>.{% endtrans %}</li>
+  <li>{% trans %}Enter the options in <em>Style Options Local Settings</em>, in the format of a <em>style_options.yml</em> file. <em>options</em> defines the options, and <em>contexts</em> says which paragraph types and layouts use them.{% endtrans %}</li>
+  <li>{% trans %}Save, and clear the caches so that existing pages change.{% endtrans %}</li>
+</ol>
+<p>{% trans %}Editors then find the options on the <em>Behavior</em> tab of the paragraph.{% endtrans %}</p>
+<h2>{% trans %}Example{% endtrans %}</h2>
+<p>{% trans %}This adds an alignment to the type with the machine name <em>card</em>:{% endtrans %}</p>
+<pre><code>options:
+  card_alignment:
+    plugin: yse_inline_pair
+    label: Alignment
+    property: text-align
+    options:
+      - label: '- None -'
+        value: ''
+      - label: Center
+        value: center
+contexts:
+  paragraphs:
+    card:
+      options:
+        card_alignment: true</code></pre>
+<h2>{% trans %}Good to know{% endtrans %}</h2>
+<ul>
+  <li>{% trans %}Options are shared by the whole site. Give each option a name that is not used in another paragraph type, module or theme, or their choices are combined.{% endtrans %}</li>
+  <li>{% trans %}The position of the choice is stored. Add new choices at the end of the list, so that existing paragraphs keep theirs.{% endtrans %}</li>
+  <li>{% trans %}Make the first choice an empty one, because paragraphs do not store it.{% endtrans %}</li>
+</ul>

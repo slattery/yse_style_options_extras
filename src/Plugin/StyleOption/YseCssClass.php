@@ -8,7 +8,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\style_options\Plugin\StyleOptionPluginBase;
 
 /**
- * Define the class attribute option plugin.
+ * Defines the class attribute option plugin.
  *
  * @StyleOption(
  *   id = "yse_css_class",
@@ -22,7 +22,8 @@ class YseCssClass extends StyleOptionPluginBase {
    */
   public function buildConfigurationForm(
     array $form,
-    FormStateInterface $form_state): array {
+    FormStateInterface $form_state,
+  ): array {
 
     $form['css_class'] = [
       '#type' => 'textfield',
@@ -37,7 +38,6 @@ class YseCssClass extends StyleOptionPluginBase {
     if ($this->hasConfiguration('options')) {
       $form['css_class']['#type'] = 'select';
       $options = $this->getConfiguration()['options'];
-      $configset = $this->getConfiguration()['option_id'];
       if (
         class_exists('\Drupal\image_radios\Element\ImageRadios') &&
         count(array_filter($options, function ($option) {
@@ -84,12 +84,11 @@ class YseCssClass extends StyleOptionPluginBase {
       }
     }
 
-    $existingatts = !empty($build['#attributes']['class']) ? $build['#attributes']['class'] : [];
-
     if (!empty($classes)) {
       // Ensure $classes is an array so it can be easily manipulated later.
       $classes = is_array($classes) ? $classes : explode(' ', $classes);
-      foreach ($classes as $class) {
+      // A choice may have been removed since it was stored.
+      foreach (array_filter($classes) as $class) {
         $class = ($class == 'nullify') ? 'nullify--' . $class_group : $class;
         $build['#attributes']['class'][] = $class;
       }
