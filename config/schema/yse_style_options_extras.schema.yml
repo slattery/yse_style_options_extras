@@ -1,9 +1,8 @@
-yse_style_options_extras.style_options_base:
-  type: mapping
-  label: 'Settings for local style_options configs per type'
+paragraphs.behavior.settings.style_options:
+  type: paragraphs.behavior.settings_base
+  label: 'Style Options'
   mapping:
     settings:
-      type: sequence
-      label: 'YAML text to choose the plugin class and options'
-      sequence:
-        type: sequence
+      # Every style option plugin has its own keys, so these can't be described.
+      type: ignore
+      label: 'Style options for this paragraph type'

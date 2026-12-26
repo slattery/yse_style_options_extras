@@ -1,0 +1,8 @@
+name: 'YSE Style Options Extras Test'
+type: module
+description: 'Provides style options in a file.'
+package: Testing
+version: v3.0.0
+core_version_requirement: ^11.5
+dependencies:
+  - yse_style_options_extras:yse_style_options_extras
