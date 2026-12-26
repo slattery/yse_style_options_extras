@@ -69,4 +69,12 @@ class YseCssClassTest extends StyleOptionPluginTestBase {
     $this->assertSame(2, $element['#default_value']);
   }
 
+  /**
+   * Tests a choice that was removed from the list.
+   */
+  public function testRemovedChoice(): void {
+    $select = ['options' => self::CLASSES, 'multiple' => TRUE];
+    $this->assertSame(['class' => ['nullify--my_option']], $this->getAttributes($select, ['1' => '1', '9' => '9']));
+  }
+
 }

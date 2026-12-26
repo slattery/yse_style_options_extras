@@ -71,4 +71,49 @@ class YseInlinePairTest extends StyleOptionPluginTestBase {
     $this->assertSame(9, $element['#max']);
   }
 
+  /**
+   * Tests variables without a fallback, and numbers, which gave errors.
+   */
+  public function testValuesWithErrors(): void {
+    $this->assertSame(['style' => 'color: var(--blue); '], $this->getAttributes(['property' => 'color'], '--blue'));
+    $option = ['property' => 'z-index', 'options' => [['label' => 'None', 'value' => ''], ['label' => 'Up', 'value' => 5]]];
+    $this->assertSame(['style' => 'z-index: 5; '], $this->getAttributes($option, '1'));
+  }
+
+  /**
+   * Tests an option with several choices.
+   */
+  public function testMultiple(): void {
+    $option = ['property' => 'margin', 'format' => '--space-%s', 'multiple' => TRUE, 'options' => self::CHOICES];
+    $this->assertSame(['style' => 'margin: var(--space-left) var(--space-right); '], $this->getAttributes($option, ['1' => '1', '2' => '2']));
+    $this->assertTrue($this->getElement($option)['#multiple']);
+    $this->assertSame([1, 2], $this->getElement($option + ['default' => ['left', 'right']])['#default_value']);
+  }
+
+  /**
+   * Tests that the default can be a position or a value.
+   */
+  public function testDefault(): void {
+    $option = ['property' => 'text-align', 'options' => self::CHOICES];
+    foreach ([1, '1', 'left'] as $default) {
+      $this->assertSame(['style' => 'text-align: left; '], $this->getAttributes($option + ['default' => $default]));
+      $this->assertEquals(1, $this->getElement($option + ['default' => $default])['#default_value']);
+    }
+    // What the editor chose wins.
+    $this->assertSame(['style' => 'text-align: right; '], $this->getAttributes($option + ['default' => 'left'], '2'));
+    // An unknown default, and an empty choice.
+    $this->assertSame([], $this->getAttributes($option + ['default' => 'top']));
+    $this->assertSame([], $this->getAttributes($option + ['default' => 0, 'format' => '--x-%s']));
+    // The first choice can be the default.
+    $option['options'] = array_slice(self::CHOICES, 1);
+    $this->assertSame(['style' => 'text-align: left; '], $this->getAttributes($option + ['default' => 'left']));
+  }
+
+  /**
+   * Tests that options without a property have a field.
+   */
+  public function testFormWithoutProperty(): void {
+    $this->assertSame('textfield', $this->getElement([])['#type']);
+  }
+
 }

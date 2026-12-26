@@ -48,4 +48,12 @@ class YseCssVariableTest extends StyleOptionPluginTestBase {
     $this->assertSame(1, $element['#min']);
   }
 
+  /**
+   * Tests an option with several choices.
+   */
+  public function testMultiple(): void {
+    $option = ['css_var' => 'side', 'multiple' => TRUE, 'options' => self::CHOICES];
+    $this->assertSame(['css_vars' => ['side' => '--side: left right;']], $this->getAttributes($option, ['1' => '1', '2' => '2']));
+  }
+
 }

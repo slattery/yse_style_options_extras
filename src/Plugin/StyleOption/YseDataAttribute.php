@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\yse_style_options_extras\Plugin\StyleOption;
 
-use Drupal\Component\Utility\Html;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\style_options\Plugin\StyleOptionPluginBase;
+use Drupal\yse_style_options_extras\ConfiguredValuesTrait;
 
 /**
  * Define the data attribute option plugin.
@@ -19,135 +19,121 @@ use Drupal\style_options\Plugin\StyleOptionPluginBase;
  */
 class YseDataAttribute extends StyleOptionPluginBase {
 
+  use ConfiguredValuesTrait;
+
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
    */
   public function buildConfigurationForm(
     array $form,
-    FormStateInterface $form_state): array {
-
-    if (!$this->hasConfiguration('attribute')) {
-      return $form;
-    }
-
-    $method = $this->hasConfiguration('method') ? $this->getConfiguration('method') : NULL;
-
-    $form['css_attr'] = [
+    FormStateInterface $form_state,
+  ): array {
+    $method = $this->getConfiguration('method');
+    $element = [
       '#type' => 'textarea',
       '#title' => $this->getLabel(),
-      '#default_value' => $this->getValue('css_attr') ?? $this->getDefaultValue(),
+      '#default_value' => $this->getValue('css_attr') ?? $this->getDefaultInput(),
       '#description' => $this->getConfiguration('description'),
     ];
 
-    if ($method && $method == 'set_boolean_true') {
-      $form['css_attr']['#type'] = 'checkbox';
-      $form['css_attr']['#return_value'] = 'true';
-    }
-    elseif ($method && $method == 'set_boolean_string') {
-      $form['css_attr']['#type'] = 'radios';
-      $form['css_attr']['#options'] = ['true' => $this->t('True'), 'false' => $this->t('False')];
-      $form['css_attr']['#default_value'] = $this->getValue('css_attr') ?? 'false';
+    if ($method === 'set_boolean_true') {
+      $element['#type'] = 'checkbox';
+      $element['#return_value'] = 'true';
     }
 
     if ($this->hasConfiguration('params')) {
-      $form['css_attr']['#type'] = 'number';
-      $params = $this->getConfiguration('params');
-
-      foreach ($params as $idx => $pair) {
-        $form['css_attr'][$pair['param']] = $pair['value'];
+      $element['#type'] = 'number';
+      foreach ($this->getConfiguration('params') as $pair) {
+        $element[$pair['param']] = $pair['value'];
       }
     }
 
-    if ($this->hasConfiguration('options')) {
-      $options = $this->getConfiguration()['options'];
-
-      if ($method && $method == 'set_boolean_string') {
-        //make key:val from option list of arrays, grab true/false, use labels
-        $ac = array_column($options, 'label', 'value');
-        $tf = array_intersect_key($ac, $form['css_attr']['#options']);
-        $form['css_attr']['#options'] = array_merge($form['css_attr']['#options'], $tf);
-      }
-      else {
-        //make an indexed list of labels
-        $form['css_attr']['#type'] = 'select';
-        array_walk($options, function (&$option) {
-          $option = $option['label'];
-        });
-        if ($this->hasConfiguration('multiple')) {
-          $form['css_attr']['#multiple'] = TRUE;
+    $choices = $this->getConfiguration('options') ?: [];
+    if ($method === 'set_boolean_string') {
+      $element['#type'] = 'radios';
+      $element['#default_value'] = $this->getValue('css_attr') ?? ($this->getBooleanDefault() ?: 'false');
+      $element['#options'] = ['true' => $this->t('True'), 'false' => $this->t('False')];
+      foreach ($choices as $choice) {
+        $value = $this->booleanToString($choice['value'] ?? NULL);
+        if (isset($element['#options'][$value])) {
+          $element['#options'][$value] = $choice['label'];
         }
-        $form['css_attr']['#options'] = $options;
+      }
+    }
+    elseif ($choices) {
+      $element['#type'] = 'select';
+      $element['#options'] = array_map(fn ($choice) => $choice['label'], $choices);
+      if ($this->hasConfiguration('multiple')) {
+        $element['#multiple'] = TRUE;
       }
     }
 
-    if ($form['css_attr']['#type'] == 'textarea' && $this->hasConfiguration('placeholder')) {
-      $form['css_attr']['#placeholder'] = $this->getConfiguration('placeholder');
+    if ($element['#type'] === 'textarea' && $this->hasConfiguration('placeholder')) {
+      $element['#placeholder'] = $this->getConfiguration('placeholder');
     }
 
+    $form['css_attr'] = $element;
     return $form;
   }
 
-
   /**
-   * {@inheritDoc}
+   * {@inheritdoc}
    */
   public function build(array $build) {
-    //we do not add prefixed dashed to variable names, those must be part of the config or value.
-
     $attribute = $this->getConfiguration('attribute') ?? $this->getOptionId();
-    $method = $this->hasConfiguration('method') ? $this->getConfiguration('method') : NULL;
-    $options = $this->hasConfiguration('options') ? $this->getConfiguration('options') : [];
-    $format = $this->hasConfiguration('format') ? $this->getConfiguration('format') : NULL;
+    $method = $this->getConfiguration('method');
 
-    //default is reserved for the style_options options default value, fallback is used for the rule
-    $default = $this->hasConfiguration('default') ? $this->getDefaultValue() : NULL;
-    $value = $this->getValue('css_attr') ?? $default;
-
-
-    if (empty($value)) {
+    if ($method === 'set_boolean_string') {
+      $value = $this->getValue('css_attr') ?? $this->getBooleanDefault();
+      if ($value) {
+        $format = $this->getConfiguration('format');
+        $build['#attributes'][$attribute] = $format ? sprintf($format, $value) : $value;
+      }
       return $build;
     }
 
-    if (!empty($options) && $method != 'set_boolean_string') {
-      //options without boolean mean we used a select
-      $idx = $value;
-      $value = $options[$idx]['value'] ?? NULL;
+    $values = $this->getConfiguredValues('css_attr');
+    // Several choices become a list with spaces, as in the class attribute.
+    $value = count($values) > 1 ? implode(' ', $values) : reset($values);
+    if (!$value) {
+      return $build;
     }
-
-    //params or other inputs
-    $value = !empty($format) ? sprintf($format, $value) : $value;
-
 
     switch ($method) {
-      //may grow a set_library method someday.
       case 'set_boolean_true':
-        //do not print if false, the presence of a attribute is true
-        if ($value) {
-          $build['#attributes'][$attribute] = TRUE;
-        }
-        //what happens if you just assign the true/false will it not store?
+        // The attribute has no value: it is there or not.
+        $build['#attributes'][$attribute] = TRUE;
         break;
-      case 'set_boolean_string':
-        //print string that reflects boolean state
-        $build['#attributes'][$attribute] = $value ?? 'false';
-        break;
-      case 'set_textentry':
-        $free_pairs = $this->parseTextentry($value);
-        if (!empty($free_pairs)) {
-          foreach ($free_pairs as $k => $v) {
-            $build['#attributes'][$k] = $v;
-          }
-        }
-        break;
-      case 'set_attribute':
-      default:
-        if ($value) {
-          $build['#attributes'][$attribute] = $value;
-        }
-        break;
-    }
 
+      case 'set_textentry':
+        foreach ($this->parseTextentry((string) $value) as $name => $text) {
+          $build['#attributes'][$name] = $text;
+        }
+        break;
+
+      default:
+        $build['#attributes'][$attribute] = $value;
+    }
     return $build;
+  }
+
+  /**
+   * Returns the default of the set_boolean_string method.
+   *
+   * @return string|null
+   *   The string "true" or "false", or NULL if there is no default. FALSE
+   *   without quotes in YAML counts as no default.
+   */
+  protected function getBooleanDefault(): ?string {
+    $default = $this->getDefaultValue();
+    return $default ? $this->booleanToString($default) : NULL;
+  }
+
+  /**
+   * Turns booleans into strings, because true has no quotes in most YAML.
+   */
+  protected function booleanToString(mixed $value): string {
+    return is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
   }
 
   /**

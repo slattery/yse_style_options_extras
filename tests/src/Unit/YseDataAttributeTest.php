@@ -60,6 +60,8 @@ class YseDataAttributeTest extends StyleOptionPluginTestBase {
     $this->assertSame(['data-play' => 'false'], $this->getAttributes($option, 'false'));
     $this->assertSame(['data-play' => 'true'], $this->getAttributes($option + ['default' => 'true']));
 
+    $this->assertSame(['data-play' => 'is-true'], $this->getAttributes($option + ['format' => 'is-%s'], 'true'));
+
     $element = $this->getElement($option);
     $this->assertSame('radios', $element['#type']);
     $this->assertSame('false', $element['#default_value']);
@@ -105,6 +107,49 @@ class YseDataAttributeTest extends StyleOptionPluginTestBase {
     $element = $this->getElement($option + ['params' => [['param' => '#min', 'value' => 0]]]);
     $this->assertSame('number', $element['#type']);
     $this->assertSame(0, $element['#min']);
+  }
+
+  /**
+   * Tests an option with several choices.
+   */
+  public function testMultiple(): void {
+    $option = ['attribute' => 'data-a', 'multiple' => TRUE, 'options' => self::CHOICES];
+    $this->assertSame(['data-a' => 'left right'], $this->getAttributes($option, ['1' => '1', '2' => '2']));
+  }
+
+  /**
+   * Tests that the default can be a position or a value.
+   */
+  public function testDefault(): void {
+    $option = ['attribute' => 'data-delay', 'format' => '%sms', 'options' => [['label' => 'None', 'value' => '0'], ['label' => 'Short', 'value' => '150']]];
+    $this->assertSame(['data-delay' => '0ms'], $this->getAttributes($option + ['default' => '0']));
+    $this->assertSame(['data-delay' => '150ms'], $this->getAttributes($option + ['default' => '150']));
+    $this->assertSame(['data-delay' => '150ms'], $this->getAttributes($option + ['default' => 1]));
+    // A choice that was removed.
+    $this->assertSame([], $this->getAttributes($option, '9'));
+  }
+
+  /**
+   * Tests booleans without quotes in the YAML.
+   */
+  public function testSetBooleanStringWithBooleans(): void {
+    $option = [
+      'attribute' => 'data-play',
+      'method' => 'set_boolean_string',
+      'default' => TRUE,
+      'options' => [['label' => 'On', 'value' => TRUE], ['label' => 'Off', 'value' => FALSE]],
+    ];
+    $this->assertSame(['data-play' => 'true'], $this->getAttributes($option));
+    $element = $this->getElement($option);
+    $this->assertSame(['true' => 'On', 'false' => 'Off'], $element['#options']);
+    $this->assertSame('true', $element['#default_value']);
+  }
+
+  /**
+   * Tests that options without an attribute have a field.
+   */
+  public function testFormWithoutAttribute(): void {
+    $this->assertSame('textarea', $this->getElement(['method' => 'set_textentry'])['#type']);
   }
 
 }
