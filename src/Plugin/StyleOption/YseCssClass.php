@@ -22,7 +22,8 @@ class YseCssClass extends StyleOptionPluginBase {
    */
   public function buildConfigurationForm(
     array $form,
-    FormStateInterface $form_state): array {
+    FormStateInterface $form_state,
+  ): array {
 
     $form['css_class'] = [
       '#type' => 'textfield',

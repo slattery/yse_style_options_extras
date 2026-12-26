@@ -119,6 +119,21 @@ class LocalSettingsTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the example file can be used as settings.
+   */
+  public function testExampleFile(): void {
+    $this->assertSame([], $this->submitSettings('yse_bundle_hero_banner', file_get_contents(__DIR__ . '/../../../example.style_options.yml')));
+    $paragraph = Paragraph::create(['type' => 'yse_bundle_hero_banner']);
+    $paragraph->save();
+    $build = \Drupal::entityTypeManager()->getViewBuilder('paragraph')->view($paragraph);
+    $html = (string) \Drupal::service('renderer')->renderRoot($build);
+    // Only the defaults are shown.
+    $this->assertStringContainsString('data-animation-delay="0ms"', $html);
+    $this->assertStringContainsString('data-autoplay="false"', $html);
+    $this->assertStringContainsString('text-align: left; --accent-color: var(--color-blue, #0098ce); ', $html);
+  }
+
+  /**
    * Tests that empty settings are allowed.
    */
   public function testEmptySettings(): void {

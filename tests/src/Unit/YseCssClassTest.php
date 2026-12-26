@@ -54,7 +54,10 @@ class YseCssClassTest extends StyleOptionPluginTestBase {
    */
   public function testMultiple(): void {
     $select = ['options' => self::CLASSES, 'multiple' => TRUE];
-    $this->assertSame(['class' => ['nullify--my_option', 'box box--blue']], $this->getAttributes($select, ['1' => '1', '2' => '2']));
+    $this->assertSame(
+      ['class' => ['nullify--my_option', 'box box--blue']],
+      $this->getAttributes($select, ['1' => '1', '2' => '2']),
+    );
     $this->assertTrue($this->getElement($select)['#multiple']);
   }
 

@@ -76,7 +76,10 @@ class YseInlinePairTest extends StyleOptionPluginTestBase {
    */
   public function testValuesWithErrors(): void {
     $this->assertSame(['style' => 'color: var(--blue); '], $this->getAttributes(['property' => 'color'], '--blue'));
-    $option = ['property' => 'z-index', 'options' => [['label' => 'None', 'value' => ''], ['label' => 'Up', 'value' => 5]]];
+    $option = [
+      'property' => 'z-index',
+      'options' => [['label' => 'None', 'value' => ''], ['label' => 'Up', 'value' => 5]],
+    ];
     $this->assertSame(['style' => 'z-index: 5; '], $this->getAttributes($option, '1'));
   }
 
@@ -85,7 +88,10 @@ class YseInlinePairTest extends StyleOptionPluginTestBase {
    */
   public function testMultiple(): void {
     $option = ['property' => 'margin', 'format' => '--space-%s', 'multiple' => TRUE, 'options' => self::CHOICES];
-    $this->assertSame(['style' => 'margin: var(--space-left) var(--space-right); '], $this->getAttributes($option, ['1' => '1', '2' => '2']));
+    $this->assertSame(
+      ['style' => 'margin: var(--space-left) var(--space-right); '],
+      $this->getAttributes($option, ['1' => '1', '2' => '2']),
+    );
     $this->assertTrue($this->getElement($option)['#multiple']);
     $this->assertSame([1, 2], $this->getElement($option + ['default' => ['left', 'right']])['#default_value']);
   }

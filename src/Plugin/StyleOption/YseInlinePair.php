@@ -80,7 +80,7 @@ class YseInlinePair extends StyleOptionPluginBase {
     if (!str_starts_with($value, '--')) {
       return $value;
     }
-    $fallback = (string) $this->getConfiguration('fallback');
+    $fallback = (string) ($this->getConfiguration()['fallback'] ?? '');
     if (str_starts_with($fallback, '--')) {
       $fallback = "var($fallback)";
     }

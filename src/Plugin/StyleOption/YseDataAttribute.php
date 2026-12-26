@@ -151,8 +151,8 @@ class YseDataAttribute extends StyleOptionPluginBase {
   protected function parseTextentry(string $text): array {
     $pairs = [];
     foreach (preg_split('/\R/', $text) as $line) {
-      $pair = explode('|', trim($line));
-      $name = trim($pair[0]);
+      $pair = explode('|', trim($line, " \n\r\t\v\0"));
+      $name = trim($pair[0], " \n\r\t\v\0");
       // Drupal does not check names. With a space in it, a name could add an
       // event handler, and so a script, to the page.
       if (str_starts_with($line, 'data-') && preg_match('/^data-[^\s"\'<>\/=]+$/', $name)) {

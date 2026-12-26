@@ -121,7 +121,11 @@ class YseDataAttributeTest extends StyleOptionPluginTestBase {
    * Tests that the default can be a position or a value.
    */
   public function testDefault(): void {
-    $option = ['attribute' => 'data-delay', 'format' => '%sms', 'options' => [['label' => 'None', 'value' => '0'], ['label' => 'Short', 'value' => '150']]];
+    $option = [
+      'attribute' => 'data-delay',
+      'format' => '%sms',
+      'options' => [['label' => 'None', 'value' => '0'], ['label' => 'Short', 'value' => '150']],
+    ];
     $this->assertSame(['data-delay' => '0ms'], $this->getAttributes($option + ['default' => '0']));
     $this->assertSame(['data-delay' => '150ms'], $this->getAttributes($option + ['default' => '150']));
     $this->assertSame(['data-delay' => '150ms'], $this->getAttributes($option + ['default' => 1]));

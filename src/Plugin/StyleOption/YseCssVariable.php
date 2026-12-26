@@ -25,7 +25,8 @@ class YseCssVariable extends StyleOptionPluginBase {
    */
   public function buildConfigurationForm(
     array $form,
-    FormStateInterface $form_state): array {
+    FormStateInterface $form_state,
+  ): array {
 
     $form['css_var'] = [
       '#type' => 'textfield',
@@ -59,7 +60,6 @@ class YseCssVariable extends StyleOptionPluginBase {
     return $form;
   }
 
-
   /**
    * {@inheritDoc}
    */
@@ -68,7 +68,7 @@ class YseCssVariable extends StyleOptionPluginBase {
     if (empty($value)) {
       return $build;
     }
-    $name = $this->getConfiguration('css_var') ?? 'empty-var';
+    $name = $this->getConfiguration()['css_var'] ?? 'empty-var';
     if ($choices = $this->getConfiguration('options')) {
       $value = implode(' ', array_map(fn ($position) => $choices[$position]['value'] ?? '', (array) $value));
     }
