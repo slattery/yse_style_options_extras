@@ -1,9 +1,12 @@
 {
   "name": "slattery/yse_style_options_extras",
-  "description": "Adding decorators and plugins to the style_options paragraph behavior module.",
+  "description": "Adds style option plugins, and lets paragraph types store their own style options.",
   "type": "drupal-custom-module",
   "license": "GPL-2.0-or-later",
   "require": {
+    "php": ">=8.3",
+    "drupal/core": "^11.5",
+    "drupal/paragraphs": "^1.23",
     "drupal/style_options": "^1.1",
     "drupal/yaml_editor": "^1.3"
   }
