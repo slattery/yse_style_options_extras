@@ -1,195 +1,196 @@
 # YSE Style Options Extras
 
-Adding decorators and plugins to the `style_options` paragraph behavior module.
+## Introduction
 
-## Adding per-paragraph options in the paragraph edit form
+[Style Options](https://www.drupal.org/project/style_options) lets editors
+choose styles for paragraphs and layouts, from lists that are defined in YAML
+files. This module adds:
 
-This module decorates the `style_options` configuration discovery service
-(`style_options.discovery`, decorated by `StyleOptionConfigurationDiscoveryDecorator`)
-to add paragraph-type-level configuration storage on top of the normal
-YAML file-based discovery process.  The primary reasons for creating this feature are admin-UI level control, and the ability for style_options configs to travel with config sync per paragraph type.
-
-A `hook_paragraphs_behavior_info_alter()` implementation swaps the core
-`style_options` behavior's class out for
-`StyleOptionsExtrasBehavior`,
-which extends the core `StyleOptionBehavior` and adds a YAML textarea
-("Style Options Local Settings") to the paragraph type's behavior form.
-Whatever is entered there is parsed and stored under a `settings` key on
-the paragraph type's behavior configuration.
-
-A `ParagraphTypeConfigBehaviorDiscovery` class then reads that `settings`
-YAML back out of every paragraph type at discovery time and merges it in
-alongside the normal file-based `*.style_options.yml` discovery (via
-`YamlDiscoverableDecorator`), so paragraph-type-local config and
-sitewide/theme-provided config are both available to the `style_options`
-system.
-
-**The local "Style Options Local Settings" YAML uses the exact same
-`options:` / `contexts:` structure as a normal `*.style_options.yml`
-file** — see [Example](#example) below. You can paste the same shape of
-YAML into either place.
+- A YAML field in the form of each paragraph type, so that site builders can
+  define style options in the admin UI, and style options travel with config
+  sync.
+- Plugins for classes, data attributes, and inline styles with CSS variables.
 
 ## Requirements
 
-- `drupal/style_options: ^1.1`
-- `drupal/yaml_editor: ^1.3`
-- Drupal core `^9 || ^10`
+- Drupal 11.5 or later
+- PHP 8.3 or later
+- [Style Options](https://www.drupal.org/project/style_options) 1.1 or later
+- [Paragraphs](https://www.drupal.org/project/paragraphs) 1.23 or later
+- [YAML Editor](https://www.drupal.org/project/yaml_editor) 1.3 or later.
+  Composer downloads it, but installing it is optional: it adds syntax
+  highlighting to the YAML field.
 
-## Config
+Sites on Drupal 10 should stay on version 2.
 
-The "Style Options Local Settings" textarea (added by
-`StyleOptionsExtrasBehavior::buildConfigurationForm()`) is flagged with
-`data-yaml-editor="true"` so the `drupal/yaml_editor` module can attach
-its Ace-based syntax-highlighting editor to it. That module needs to be
-installed for the field to render with editor support; without it, the
-field still works, just as a plain textarea.
+## Installation
 
-We set the `yaml_editor.source_editor` value to this CDN URL:
-`https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.5/ace.js`.
-You can reset this at `/admin/config/development/yaml_editor`.
+Install as you would any custom Drupal module. If this repository is listed in
+your project's `composer.json`:
+
+```bash
+composer require slattery/yse_style_options_extras:^3.0
+drush pm:install yse_style_options_extras yaml_editor
+```
+
+Before uninstalling, empty the *Style Options Local Settings* of all paragraph
+types. Otherwise they stay in the configuration, unused.
+
+## Updating from version 2
+
+1. Check that Paragraphs is installed. It is now a declared dependency.
+2. Look for options with a `default` and a list of choices that use
+   `yse_inline_pair` or `yse_data_attribute`. The default can now be the value
+   of a choice. Before, only its position worked, so **pages can change** where
+   the default was a value, or was position 0.
+3. Look for such options without a `property` or `attribute`. They now have a
+   field in the paragraph form. Before, it was missing.
+4. Clear the caches. There are no database updates.
+
+In the text of the `set_textentry` method, names with spaces, quotes, `<`, `>`,
+`/` or `=` are now ignored, because they could add scripts to pages.
+
+## Configuration
+
+### In the form of a paragraph type
+
+1. Go to *Structure > Paragraphs types* (`/admin/structure/paragraphs_type`) and
+   edit the type.
+2. Under *Behaviors*, select *Style Options*.
+3. Enter the options in *Style Options Local Settings*. The structure, with
+   `options:` and `contexts:`, is the same as in a file (see
+   [Example](#example)).
+4. Save, and clear the caches so that existing pages change.
+
+The settings are exported with the paragraph type:
+
+```yaml
+# paragraphs.paragraphs_type.your_para_bundle.yml
+behavior_plugins:
+  style_options:
+    enabled: true
+    settings:
+      options:
+        accent_color:
+          plugin: yse_inline_pair
+          # ...
+      contexts:
+        paragraphs:
+          your_para_bundle:
+            options:
+              accent_color: true
+```
+
+Names in these settings can't contain dots, because Drupal can't store them.
+
+### In a file
+
+Modules and themes can provide `[machine name].style_options.yml` in their root
+folder. See `example.style_options.yml` for a file with comments that uses all
+plugins.
+
+### Good to know
+
+- Options are shared by the whole site, also if they are defined in a paragraph
+  type. If an option name is used twice, the lists of choices are joined, and
+  one of the two definitions wins for the other settings. Use each name once.
+- The position of a choice is stored (0, 1, 2, ...), not its value. Add new
+  choices at the end. If you move or remove choices, existing paragraphs get
+  another one.
+- Position 0 is stored as "nothing chosen", so the first choice has no effect of
+  its own, and a paragraph with it gets the default. Start the list with an
+  empty choice, or with the default.
+- With a default, an empty choice only works if it is not the first one.
+- To use the YAML editor with a newer version of Ace, change its address at
+  `/admin/config/development/yaml_editor`. YSE sites use
+  `https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.5/ace.js`.
 
 ## Plugins
 
-All plugins live under `src/Plugin/StyleOption/` and are discovered via
-the `@StyleOption` annotation (plugin manager provided by the core
-`style_options` module). Two of the four ship with an explicit
-`weight = 1000` in their annotation (`yse_data_attribute`,
-`yse_inline_pair`), which pushes them later in render order relative to
-plugins with the default weight.
+All plugins use these settings:
 
-Every plugin reads two config keys the same way:
-
-- `label` — used as the field title on the paragraph/layout configuration
-  form.
-- `default` — used as the fallback value when nothing has been entered.
-  This is only applied if the `default` key is actually present in the
-  YAML; if it's omitted, an empty value is used instead.
+- `label`: the title of the field.
+- `description`: the help text of the field.
+- `options`: a list of choices. Without it, editors enter the value themselves.
+- `multiple`: if true, editors can select several choices. Their values are
+  joined with spaces.
+- `default`: see each plugin.
 
 ### yse_css_class
 
-Behaves like a core `style_options` CSS class plugin, with one addition:
-a `nullify` class value is rewritten to `nullify--<option_id>` in the
-rendered output, so twig macros downstream can detect that a value was
-deliberately "nullified" (as opposed to just left empty).
+Adds classes, like the `css_class` plugin of Style Options. The class `nullify`
+becomes `nullify--<option name>`, so that templates can see that a value was
+deliberately nullified, and not just left empty.
 
-#### Config keywords
-
-- `options` — a list of choices. **Each entry needs a `class` key** —
-  that's the string appended to `#attributes['class']` when the option is
-  selected. (An empty string or `nullify` are conventional sentinel
-  values for "no value" / "nullify" choices — see the example.)
-- `default` — as above.
-- `multiple` — if present/truthy, renders the field as a multi-select and
-  allows more than one class to be applied at once.
-- `label` — as above.
-
-If `options` is omitted entirely, the field becomes a free-entry text
-field and whatever is typed is used as the class value directly.
+- `options`: each choice needs a `class`, which can be empty.
+- `default`: the position of the choice that is selected in the form. It is not
+  used on pages until the paragraph is saved with it.
 
 ### yse_data_attribute
 
-Writes a value straight onto the paragraph's `#attributes` array as an
-HTML attribute (as opposed to the `style` attribute — see
-`yse_inline_pair` below).
+Sets an HTML attribute of the paragraph.
 
-#### Config keywords
+- `attribute`: the name of the attribute. Without it, the option name is used.
+- `options`: each choice needs a `value`.
+- `default`: the value or the position of a choice, or the text if there are no
+  choices. If it could be both, it is a position. It is also used on pages, for
+  paragraphs where nothing was chosen.
+- `method`: see below.
+- `format`: a `sprintf()` format for the value, such as `'%sms'`.
+- `params`: turns the field into a number field. This is a list of `param` and
+  `value` pairs with Form API properties, such as `#min`, `#max` and `#step`.
+- `placeholder`: the placeholder of a text field.
 
-- `options` — a list of choices. **Each entry needs a `value` key**, not
-  `class` (this differs from `yse_css_class`). The form presents each
-  entry's `label`; on save, the submitted index is used to look up
-  `value` for the actual attribute value.
-- `default` — as above.
-- `method` — selects how the submitted value is turned into output. See
-  [Methods](#methods) below. Defaults to `set_attribute` if omitted.
-- `attribute` — the HTML attribute name to write to. Defaults to the
-  option's machine name if omitted.
-- `format` — if present, the resolved value is passed through `sprintf()`
-  using this as the format string before being written out.
-- `params` — a list of `{param, value}` pairs merged directly onto the
-  Form API element as extra properties (e.g. `#min`, `#max`, `#step`).
-  Supplying this turns the field into a number input. Useful for
-  constraining free-entry numeric attributes.
-- `placeholder` — placeholder text shown in the textarea. Only applies
-  when the field is a plain textarea (i.e. `set_textentry`, or
-  `set_attribute`/default with no `options`).
-- `label` — as above.
+The value 0 is not shown, unless it has a format such as `'%sms'`.
 
-#### Methods
+Methods:
 
-- `set_attribute` (default) — assigns the resolved value to `attribute`.
-  `format` is applied if present. If `options` is supplied, the field
-  renders as a `<select>`; without `options`, it's a free-entry textarea.
-- `set_boolean_true` — renders as a checkbox. If checked, the bare
-  attribute is added with no value (`#attributes[$attribute] = TRUE`); if
-  unchecked, nothing is written at all. No `options` list is needed or
-  used.
-- `set_boolean_string` — renders as True/False radio buttons and writes
-  the literal string `"true"` or `"false"` into the attribute. If
-  `options` is supplied, its entries' `label`s are used to relabel the
-  True/False radios (matched by `value: true` / `value: false`).
-- `set_textentry` — renders as a free-entry textarea for arbitrary
-  key/value pairs, one pair per line, in the format `key|value`. Only
-  lines that **literally start with `data-`** are picked up; anything
-  else on a line is ignored. A line with no `|value` portion becomes a
-  boolean-true attribute (present with no value) rather than being
-  dropped.
+- `set_attribute` (default): sets the attribute to the value.
+- `set_boolean_true`: a checkbox that adds the attribute without a value, or
+  leaves it out. Don't use a default: editors could not turn it off.
+- `set_boolean_string`: radio buttons that set the attribute to `true` or
+  `false`. `options` with the values `true` and `false` change their labels.
+- `set_textentry`: a text field for several attributes, with one `name|value`
+  pair per line. Lines that don't start with `data-` are ignored. Without
+  `|value`, the attribute has no value.
 
 ### yse_inline_pair
 
-Sets a key/value pair inline in the paragraph's `style` HTML attribute
-(merging with, and able to override, any pairs already placed there by
-another `yse_inline_pair` instance — later plugin instances win on key
-collisions). Keys can be ordinary CSS properties or CSS custom properties
-(variables, prefixed with `--`). Values can be literal CSS values or
-themselves be CSS variable references, with or without a fallback.
+Sets a CSS property or variable in the `style` attribute of the paragraph, and
+keeps the others. If two options set the same property, the last one wins.
 
-#### Config keywords
+- `property`: the name of the property, or of a variable such as
+  `--accent-color`. Without it, the option name becomes a variable:
+  `highlight_color` becomes `--highlight-color`.
+- `options`, `default`, `format`, `params`: as for `yse_data_attribute`.
+- `fallback`: the fallback for values that are variables.
 
-- `options` — a list of choices. **Each entry needs a `value` key**, same
-  as `yse_data_attribute`.
-- `default` — as above.
-- `property` — the CSS property name or CSS variable name to set. A
-  variable is identified by two leading dashes, e.g. `--accent-color`.
-  **If omitted**, it's auto-derived from the option's machine name via
-  `Html::cleanCssIdentifier()` — e.g. an option named `highlight_color`
-  becomes `--highlight-color`.
-- `fallback` — the fallback value used inside `var()`, but **only when
-  the resolved value itself turns out to start with `--`** (see below).
-  Ignored otherwise.
-- `format` — if present, the resolved option value is passed through
-  `sprintf()` **before** the `--` check happens. This is how you turn a
-  plain option value into a variable reference: e.g. `format:
-  '--color-%s'` turns an option value of `blue` into `--color-blue`,
-  which is then recognized as a variable reference and wrapped
-  accordingly.
-- `params` — same as `yse_data_attribute`: a list of `{param, value}`
-  pairs merged onto the Form API element, turning the field into a
-  number input.
-- `label` — as above.
+A value that starts with `--`, after `format` was used, is a variable:
 
-If the fully-resolved value starts with `--`, it's wrapped in `var()`:
+| Value | Fallback | Result |
+| --- | --- | --- |
+| `blue` | any | `blue` |
+| `--blue` | none | `var(--blue)` |
+| `--blue` | `#00f` | `var(--blue, #00f)` |
+| `--blue` | `--main` | `var(--blue, var(--main))` |
 
-- With no usable `fallback`: `property: var(--the-value)`
-- With a `fallback` that is itself a variable (starts with `--`):
-  `property: var(--the-value, var(--the-fallback))`
-- With any other `fallback`: `property: var(--the-value, the-fallback)`
+### yse_css_variable
 
-Otherwise, the resolved value is written as-is:
-`property: the-value;`.
+An older plugin. Use `yse_inline_pair` with a variable as `property` for new
+options. This one writes `--name: value;` to a separate `css_vars` attribute,
+and the theme has to turn that into a style.
 
-**`yse_inline_pair` effectively supersedes an earlier, legacy
-`yse_css_variable` plugin** that's still present as `YseCssVariable.php`.
-`yse_css_variable` writes a full `--name: value;` declaration into a
-separate `#attributes['css_vars'][name]` array rather than into `style`,
-which requires extra theme/template work to actually render. New
-configuration should use `yse_inline_pair` with a `--`-prefixed
-`property` instead, which covers the same use case and merges cleanly
-into the standard `style` attribute alongside other inline pairs.
+- `css_var`: the name of the variable, without dashes.
+- `options`: each choice needs a `value`.
+- `default`: as for `yse_css_class`.
+- `format`: only used without `options`.
+- `params`: as for `yse_data_attribute`.
 
-## Examples
+## Example
 
 ```yaml
-# Configuration files should be named [theme|module machine name].style_options.yml
+# Configuration files should be named
+# [theme|module machine name].style_options.yml
 # and placed in the root folder of the applicable theme/module. The same
 # "options:" / "contexts:" shape can also be pasted into a paragraph
 # type's "Style Options Local Settings" YAML field.
@@ -316,32 +317,9 @@ contexts:
         text_alignment: true
 ```
 
-## Paragraphs config 
+With the core Help module installed, see also
+`/admin/help/topic/yse_style_options_extras.local_settings`.
 
-Local YAML config entries will appear in Paragraphs config YAML under a `behavior_plugins.style_options.settings` key. The 'accent_color' example above would look like:
+## Maintainers
 
-```yaml
-# paragraphs.paragraphs_type.your_para_bundle.yml
-# ...
-behavior_plugins:
-  style_options:
-    enabled: true
-    settings:
-      accent_color:
-        plugin: yse_inline_pair
-        label: 'Accent Color'
-        property: '--accent-color'
-        format: '--color-%s'
-        fallback: '#0098ce'
-        default: blue
-        options:
-          -
-            label: 'Yale Blue'
-            value: blue
-          -
-            label: 'TFS Green'
-            value: green
-          -
-            label: Cream
-            value: cream
-```
+- [slattery](https://github.com/slattery)

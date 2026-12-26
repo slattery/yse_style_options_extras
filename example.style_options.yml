@@ -1,12 +1,17 @@
 # Example configuration for the yse_style_options_extras module.
-# Verified against src/Plugin/StyleOption/*.php (not just the README).
+# See README.md for all settings. A test checks that this file works.
 #
 # Configuration files should be named [theme|module machine name].style_options.yml
 # and placed in the root folder of the applicable theme/module. The exact
 # same "options:" / "contexts:" shape can also be pasted into the
 # "Style Options Local Settings" YAML textarea on an individual paragraph
-# type's behavior form (see StyleOptionsExtrasBehavior) to scope config to
-# just that paragraph type.
+# type's behavior form (see StyleOptionsExtrasBehavior), to export it with
+# that type. Options are still shared by the whole site: use each option name
+# only once.
+#
+# The position of a choice in "options" is what is stored, and position 0 is
+# stored as "nothing chosen". So start with an empty choice, or with the
+# default, and add new choices at the end.
 
 options:
 
@@ -73,8 +78,7 @@ options:
   # Omitting "options" (and skipping set_boolean_true/string) leaves the
   # field as a free-entry textarea, which "params" upgrades to a number
   # input by merging arbitrary Form API properties onto it (#min, #max,
-  # #step, etc. become keys under "params" here). Not covered in the
-  # README, but present in YseDataAttribute::buildConfigurationForm().
+  # #step, etc. become keys under "params" here).
   z_index_override:
     plugin: yse_data_attribute
     label: 'Z-Index Override'
@@ -197,7 +201,7 @@ options:
   # ---------------------------------------------------------------------
   # yse_css_variable  (src/Plugin/StyleOption/YseCssVariable.php)
   # ---------------------------------------------------------------------
-  # Not documented in the README at all. Distinct from yse_inline_pair:
+  # Legacy: use yse_inline_pair for new options. Distinct from it:
   # rather than writing into #attributes['style'], it writes into a
   # separate #attributes['css_vars'][<name>] array as a fully-formed
   # declaration string ("--<name>: <value>;"), for themes/templates that
