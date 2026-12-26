@@ -160,4 +160,44 @@ class LocalSettingsTest extends KernelTestBase {
     $this->assertNull($this->config('paragraphs.paragraphs_type.card')->get('behavior_plugins.style_options.settings'));
   }
 
+  /**
+   * Tests that YAML that would break pages, or can't be saved, is refused.
+   */
+  public function testUnusableSettings(): void {
+    $messages = [
+      'hello' => 'must have the keys',
+      'options: hello' => '"options" must contain',
+      'contexts: hello' => '"contexts" must contain',
+      'options: { a.b: { plugin: yse_css_class } }' => '"a.b" contains a dot',
+    ];
+    foreach ($messages as $yaml => $message) {
+      $errors = $this->submitSettings('card', $yaml);
+      $this->assertSame(['behavior_plugins][style_options][settings][settings'], array_keys($errors));
+      $this->assertStringContainsString($message, reset($errors));
+    }
+  }
+
+  /**
+   * Tests that unusable settings from older versions don't break pages.
+   */
+  public function testUnusableStoredSettings(): void {
+    foreach (['hello', ['options' => 'hello']] as $i => $settings) {
+      ParagraphsType::create([
+        'id' => "old$i",
+        'label' => 'Old',
+        'behavior_plugins' => ['style_options' => ['enabled' => TRUE, 'settings' => $settings]],
+      ])->save();
+    }
+    $this->assertSame(['from_file' => TRUE], $this->discovery()->getContextOptions('paragraphs', 'old1'));
+  }
+
+  /**
+   * Tests a paragraph type with the name of a module that has style options.
+   */
+  public function testTypeNamedLikeModule(): void {
+    $id = 'yse_style_options_extras_test';
+    $this->submitSettings($id, str_replace('card', $id, self::YAML));
+    $this->assertSame(['from_file' => TRUE, 'align' => TRUE], $this->discovery()->getContextOptions('paragraphs', $id));
+  }
+
 }

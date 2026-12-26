@@ -1,24 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_style_options_extras\Plugin\Discovery;
 
 use Drupal\Component\Discovery\DiscoverableInterface;
 use Drupal\Core\Discovery\YamlDiscovery;
 
 /**
- * Enables YAML discovery for plugin definitions.
- *
- * You should normally extend this class to add validation for the values in the
- * YAML data or to restrict use of the class or derivatives keys.
+ * Adds the definitions of another discovery to those from YAML files.
  */
 class YamlDiscoverableDecorator extends YamlDiscovery {
-
-  /**
-   * The Discovery object being decorated.
-   *
-   * @var \Drupal\Component\Discovery\DiscoverableInterface;
-   */
-  protected $decorated;
 
   /**
    * Constructs a YamlDiscoverableDecorator object.
@@ -31,10 +23,12 @@ class YamlDiscoverableDecorator extends YamlDiscovery {
    * @param array $directories
    *   An array of directories to scan.
    */
-  public function __construct(DiscoverableInterface $decorated, $name, array $directories) {
+  public function __construct(
+    protected DiscoverableInterface $decorated,
+    $name,
+    array $directories,
+  ) {
     parent::__construct($name, $directories);
-
-    $this->decorated = $decorated;
   }
 
   /**

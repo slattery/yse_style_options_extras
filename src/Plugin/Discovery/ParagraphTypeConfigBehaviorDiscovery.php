@@ -1,56 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\yse_style_options_extras\Plugin\Discovery;
 
 use Drupal\Component\Discovery\DiscoverableInterface;
 use Drupal\paragraphs\Entity\ParagraphsType;
 
 /**
- * Allows ParagraphType settings to issue plugin definitions
- * For use with YamlDiscoveryDecorator
- * uses DiscoverableInterface not DiscoveryInterface!
+ * Finds the style options that are stored with paragraph types.
+ *
+ * This is for use with YamlDiscoverableDecorator. It implements
+ * DiscoverableInterface, not DiscoveryInterface.
  */
 class ParagraphTypeConfigBehaviorDiscovery implements DiscoverableInterface {
 
   /**
-   * The enabled behavior key to look for in ParagraphType configuration.
-   *
-   * @var string
-   */
-  protected $behaviorPluginId;
-
-  /**
    * Constructs a ParagraphTypeConfigBehaviorDiscovery object.
    *
-   * @param string $behavior_plugin_id
+   * @param string $behaviorPluginId
+   *   The behavior to look for in the configuration of paragraph types.
    */
-  public function __construct($behavior_plugin_id) {
-    $this->behaviorPluginId = $behavior_plugin_id;
-  }
+  public function __construct(protected string $behaviorPluginId) {}
 
   /**
    * {@inheritdoc}
-   *  TODO: figure out hardcoded 'settings' key
-   *   go to two fields (options, contexts) or get concensus on key
    */
   public function findAll() {
     $definitions = [];
-    $paragraph_types = ParagraphsType::loadMultiple();
-    foreach ($paragraph_types as $type_id => $paragraph_type) {
-      if ( array_key_exists($this->behaviorPluginId, $paragraph_type->getEnabledBehaviorPlugins()) ){
-        $plugin = $paragraph_type->getBehaviorPlugin($this->behaviorPluginId);
-        $config = $plugin->getConfiguration();
-        if ($config && !empty($config['settings'])) {
-          //Make these resemble the plugin format
-          $settings = $config['settings'];
-          $settings['options']['provider']  = $type_id;
-          $settings['options']['id']        =  'options';
-          $settings['contexts']['provider'] = $type_id;
-          $settings['contexts']['id']       =  'contexts';
-          $definitions[$type_id] = $settings;
-        }
+    foreach (ParagraphsType::loadMultiple() as $type_id => $paragraph_type) {
+      if (!array_key_exists($this->behaviorPluginId, $paragraph_type->getEnabledBehaviorPlugins())) {
+        continue;
       }
+      $settings = $paragraph_type->getBehaviorPlugin($this->behaviorPluginId)->getConfiguration()['settings'] ?? NULL;
+      if (!$settings || !is_array($settings)) {
+        continue;
+      }
+      // Make these resemble the plugin format.
+      foreach (['options', 'contexts'] as $key) {
+        // Older versions did not check the settings before saving them.
+        if (!is_array($settings[$key] ?? NULL)) {
+          $settings[$key] = [];
+        }
+        $settings[$key]['provider'] = $type_id;
+        $settings[$key]['id'] = $key;
+      }
+      // The keys of definitions from files are names of modules and themes. A
+      // paragraph type can have the same name.
+      $definitions['paragraphs_type:' . $type_id] = $settings;
     }
     return $definitions;
   }
+
 }
